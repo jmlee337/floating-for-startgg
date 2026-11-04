@@ -495,6 +495,12 @@ export default async function setupIPCs(mainWindow: BrowserWindow) {
     store.set('cookies', []);
   });
 
+  ipcMain.removeHandler('forget');
+  ipcMain.handle('forget', () => {
+    store.delete('base64EncryptedPassword');
+    store.delete('email');
+  });
+
   ipcMain.removeHandler('getTournaments');
   ipcMain.handle('getTournaments', async () => {
     const json = await fetchWithCookie(

@@ -56,6 +56,7 @@ function Hello() {
   const [loggingIn, setLoggingIn] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [remembered, setRemembered] = useState(false);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -114,8 +115,11 @@ function Hello() {
         if (initIsLoggedIn) {
           await getTournaments();
         } else {
-          setEmail(await window.electron.getEmail());
-          setPassword(await window.electron.getPassword());
+          const initEmail = await window.electron.getEmail();
+          const initPassword = await window.electron.getPassword();
+          setEmail(initEmail);
+          setPassword(initPassword);
+          setRemembered(Boolean(initEmail || initPassword));
         }
       } catch (e: unknown) {
         if (e instanceof Error) {
@@ -412,28 +416,49 @@ function Hello() {
                     setPassword(event.target.value);
                   }}
                 />
-                <Button
-                  disabled={loggingIn}
-                  type="submit"
-                  variant="contained"
-                  onClick={async () => {
-                    try {
-                      setLoggingIn(true);
-                      await window.electron.login(email, password);
-                      setIsLoggedIn(true);
-                      setTournaments(await window.electron.getTournaments());
-                    } catch (e: unknown) {
-                      if (e instanceof Error) {
-                        setError(e.message);
-                        setErrorOpen(true);
-                      }
-                    } finally {
-                      setLoggingIn(false);
-                    }
-                  }}
+                <Stack
+                  direction="row"
+                  style={{ alignItems: 'center', gap: '8px' }}
                 >
-                  Login!
-                </Button>
+                  <Button
+                    disabled={loggingIn}
+                    type="submit"
+                    variant="contained"
+                    onClick={async () => {
+                      try {
+                        setLoggingIn(true);
+                        await window.electron.login(email, password);
+                        setIsLoggedIn(true);
+                        setTournaments(await window.electron.getTournaments());
+                      } catch (e: unknown) {
+                        if (e instanceof Error) {
+                          setError(e.message);
+                          setErrorOpen(true);
+                        }
+                      } finally {
+                        setLoggingIn(false);
+                      }
+                    }}
+                  >
+                    Login!
+                  </Button>
+                  {loggingIn && <CircularProgress size="24px" />}
+                  {remembered && (
+                    <Button
+                      color="warning"
+                      disabled={loggingIn}
+                      variant="contained"
+                      onClick={async () => {
+                        await window.electron.forget();
+                        setEmail('');
+                        setPassword('');
+                        setRemembered(false);
+                      }}
+                    >
+                      Forget Email/Password
+                    </Button>
+                  )}
+                </Stack>
               </Stack>
             )}
           </>
@@ -489,6 +514,7 @@ function Hello() {
                 await window.electron.logout();
                 setEmail(await window.electron.getEmail());
                 setPassword(await window.electron.getPassword());
+                setRemembered(true);
                 setIsLoggedIn(false);
                 setSettingsOpen(false);
               }}

@@ -20,6 +20,7 @@ const electronHandler = {
   login: (email: string, password: string): Promise<void> =>
     ipcRenderer.invoke('login', email, password),
   logout: (): Promise<void> => ipcRenderer.invoke('logout'),
+  forget: (): Promise<void> => ipcRenderer.invoke('forget'),
   getTournaments: (): Promise<{ name: string; slug: string }[]> =>
     ipcRenderer.invoke('getTournaments'),
   getTournament: (slug: string): Promise<RendererTournament> =>
