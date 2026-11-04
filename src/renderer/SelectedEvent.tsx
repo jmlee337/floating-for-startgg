@@ -389,11 +389,17 @@ export default function SelectedEvent({
                   let newLocalSeeds = await window.electron.getLocalSeeds(
                     event.id,
                   );
-                  if (newLocalSeeds.length === 0) {
-                    newLocalSeeds = event.seeds.raw;
+                  if (
+                    newLocalSeeds.every(
+                      (seed) => seed.syncState === SyncState.STARTGG_ONLY,
+                    )
+                  ) {
                     await window.electron.updateLocalSeeds(
                       event.id,
                       newLocalSeeds,
+                    );
+                    newLocalSeeds = await window.electron.getLocalSeeds(
+                      event.id,
                     );
                   }
                   setDbLocalSeeds(newLocalSeeds);
