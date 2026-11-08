@@ -638,19 +638,6 @@ export default async function setupIPCs(mainWindow: BrowserWindow) {
         const progressingSeedNum1 =
           multiplier * k + 1 - directSeedNums[directSeedNums.length - 1];
 
-        // blessed case
-        if (progressingInSeedsPerPool === 2 && numPools % 2 === 0) {
-          const progressingSeedNum2 = progressingSeedNum1 + numPools;
-          return {
-            id: pool.id,
-            expectedSeedNums: [
-              ...directSeedNums,
-              progressingSeedNum1,
-              progressingSeedNum2,
-            ],
-          };
-        }
-
         // 01, 02, 03, 04
         // 08, 07, 06, 05
         // 09, 10, 11, 12
