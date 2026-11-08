@@ -6,6 +6,7 @@ export type SelectableEvent = {
 
 export enum SeedsStatus {
   FIXED,
+  SHOULD_FIX,
   FIX_UNSUPPORTED,
   REFLOW_REQUIRED,
 }

@@ -65,10 +65,12 @@ function getProgressingInPerPool(phase: Phase) {
 export default function SelectedEvent({
   event,
   reflow,
+  maybeFixSeeds,
   uploadSeeds,
 }: {
   event: RendererEvent;
   reflow: () => Promise<void>;
+  maybeFixSeeds: () => Promise<void>;
   uploadSeeds: (localSeeds: Entrant[]) => Promise<void>;
 }) {
   const {
@@ -212,165 +214,188 @@ export default function SelectedEvent({
           start.gg progressions changed
         </Alert>
       )}
-      {event.seedsStatus === SeedsStatus.FIX_UNSUPPORTED && (
-        <Alert severity="warning">
-          Rematch detction unsupported for this format
-        </Alert>
-      )}
-      {fullyConfigured && configurationMatches && (
-        <Stack
-          direction="row"
-          style={{
-            alignItems: 'center',
-            boxSizing: 'border-box',
-            justifyContent: 'space-between',
-            width: '100%',
-          }}
-        >
+      {fullyConfigured &&
+        configurationMatches &&
+        event.seedsStatus === SeedsStatus.SHOULD_FIX && (
+          <Alert
+            severity="warning"
+            action={
+              <Button
+                variant="contained"
+                onClick={() => {
+                  maybeFixSeeds();
+                }}
+              >
+                Fix Progressions
+              </Button>
+            }
+          >
+            Progressions fix required
+          </Alert>
+        )}
+      {fullyConfigured &&
+        configurationMatches &&
+        event.seedsStatus === SeedsStatus.FIX_UNSUPPORTED && (
+          <Alert severity="warning">
+            Rematch detction unsupported for this format
+          </Alert>
+        )}
+      {fullyConfigured &&
+        configurationMatches &&
+        event.seedsStatus !== SeedsStatus.SHOULD_FIX && (
           <Stack
             direction="row"
             style={{
               alignItems: 'center',
-              justifyContent: 'start',
+              boxSizing: 'border-box',
+              justifyContent: 'space-between',
+              width: '100%',
             }}
           >
-            <Typography variant="body1" style={{ margin: '4px 0' }}>
-              {editing ? 'Click to swap!' : 'Viewing start.gg'}
-            </Typography>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={showProjected}
-                  onChange={(ev: ChangeEvent<HTMLInputElement>) => {
-                    setShowProjected(ev.target.checked);
-                  }}
-                />
-              }
-              disableTypography
-              label="Show projected"
-              labelPlacement="start"
-              sx={{ typography: 'caption' }}
-            />
-          </Stack>
-          {editing ? (
-            <Stack direction="row" style={{ gap: '8px' }}>
-              <Button
-                disabled={dbSeedsUnchanged}
-                color="error"
-                size="small"
-                variant="contained"
-                endIcon={<CloudDownload />}
-                onClick={async () => {
-                  const newLocalSeeds = event.seeds.raw;
-                  await window.electron.updateLocalSeeds(
-                    event.id,
-                    newLocalSeeds,
-                  );
-                  setDbLocalSeeds(newLocalSeeds);
-                  setMutableLocalSeeds(newLocalSeeds);
-                }}
-              >
-                Download
-              </Button>
-              <Button
-                disabled={dbSeedsUnchanged || dbSeedsEntrantMismatch}
-                size="small"
-                variant="contained"
-                endIcon={<CloudUpload />}
-                onClick={() => {
-                  uploadSeeds(dbLocalSeeds);
-                }}
-              >
-                Upload
-              </Button>
-              <Button
-                disabled={mutableSeedsUnchanged}
-                color="warning"
-                size="small"
-                variant="contained"
-                endIcon={<Restore />}
-                onClick={() => {
-                  setMutableLocalSeeds(dbLocalSeeds);
-                }}
-              >
-                Revert
-              </Button>
-              <Button
-                disabled={mutableSeedsUnchanged}
-                size="small"
-                variant="contained"
-                endIcon={<Save />}
-                onClick={async () => {
-                  await window.electron.updateLocalSeeds(
-                    event.id,
-                    mutableLocalSeeds.filter((entrant, i) => {
-                      if (i < event.seeds.raw.length) {
-                        return true;
-                      }
-                      return entrant.syncState !== SyncState.LOCAL_ONLY;
-                    }),
-                  );
-                  const newMutableLocalSeeds =
-                    await window.electron.getLocalSeeds(event.id);
-                  setDbLocalSeeds(newMutableLocalSeeds);
-                  setMutableLocalSeeds(newMutableLocalSeeds);
-                }}
-              >
-                Save
-              </Button>
-              <Button
-                size="small"
-                variant="contained"
-                onClick={() => {
-                  setEditing(false);
-                }}
-              >
-                View start.gg
-              </Button>
+            <Stack
+              direction="row"
+              style={{
+                alignItems: 'center',
+                justifyContent: 'start',
+              }}
+            >
+              <Typography variant="body1" style={{ margin: '4px 0' }}>
+                {editing ? 'Click to swap!' : 'Viewing start.gg'}
+              </Typography>
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={showProjected}
+                    onChange={(ev: ChangeEvent<HTMLInputElement>) => {
+                      setShowProjected(ev.target.checked);
+                    }}
+                  />
+                }
+                disableTypography
+                label="Show projected"
+                labelPlacement="start"
+                sx={{ typography: 'caption' }}
+              />
             </Stack>
-          ) : (
-            <Stack direction="row" style={{ gap: '8px' }}>
-              <Button
-                color="warning"
-                size="small"
-                variant="contained"
-                onClick={() => {
-                  setOpen(true);
-                }}
-              >
-                Configure Floating
-              </Button>
-              <Button
-                size="small"
-                variant="contained"
-                onClick={async () => {
-                  let newLocalSeeds = await window.electron.getLocalSeeds(
-                    event.id,
-                  );
-                  if (
-                    newLocalSeeds.every(
-                      (seed) => seed.syncState === SyncState.STARTGG_ONLY,
-                    )
-                  ) {
+            {editing ? (
+              <Stack direction="row" style={{ gap: '8px' }}>
+                <Button
+                  disabled={dbSeedsUnchanged}
+                  color="error"
+                  size="small"
+                  variant="contained"
+                  endIcon={<CloudDownload />}
+                  onClick={async () => {
+                    const newLocalSeeds = event.seeds.raw;
                     await window.electron.updateLocalSeeds(
                       event.id,
                       newLocalSeeds,
                     );
-                    newLocalSeeds = await window.electron.getLocalSeeds(
+                    setDbLocalSeeds(newLocalSeeds);
+                    setMutableLocalSeeds(newLocalSeeds);
+                  }}
+                >
+                  Download
+                </Button>
+                <Button
+                  disabled={dbSeedsUnchanged || dbSeedsEntrantMismatch}
+                  size="small"
+                  variant="contained"
+                  endIcon={<CloudUpload />}
+                  onClick={() => {
+                    uploadSeeds(dbLocalSeeds);
+                  }}
+                >
+                  Upload
+                </Button>
+                <Button
+                  disabled={mutableSeedsUnchanged}
+                  color="warning"
+                  size="small"
+                  variant="contained"
+                  endIcon={<Restore />}
+                  onClick={() => {
+                    setMutableLocalSeeds(dbLocalSeeds);
+                  }}
+                >
+                  Revert
+                </Button>
+                <Button
+                  disabled={mutableSeedsUnchanged}
+                  size="small"
+                  variant="contained"
+                  endIcon={<Save />}
+                  onClick={async () => {
+                    await window.electron.updateLocalSeeds(
+                      event.id,
+                      mutableLocalSeeds.filter((entrant, i) => {
+                        if (i < event.seeds.raw.length) {
+                          return true;
+                        }
+                        return entrant.syncState !== SyncState.LOCAL_ONLY;
+                      }),
+                    );
+                    const newMutableLocalSeeds =
+                      await window.electron.getLocalSeeds(event.id);
+                    setDbLocalSeeds(newMutableLocalSeeds);
+                    setMutableLocalSeeds(newMutableLocalSeeds);
+                  }}
+                >
+                  Save
+                </Button>
+                <Button
+                  size="small"
+                  variant="contained"
+                  onClick={() => {
+                    setEditing(false);
+                  }}
+                >
+                  View start.gg
+                </Button>
+              </Stack>
+            ) : (
+              <Stack direction="row" style={{ gap: '8px' }}>
+                <Button
+                  color="warning"
+                  size="small"
+                  variant="contained"
+                  onClick={() => {
+                    setOpen(true);
+                  }}
+                >
+                  Configure Floating
+                </Button>
+                <Button
+                  size="small"
+                  variant="contained"
+                  onClick={async () => {
+                    let newLocalSeeds = await window.electron.getLocalSeeds(
                       event.id,
                     );
-                  }
-                  setDbLocalSeeds(newLocalSeeds);
-                  setMutableLocalSeeds(newLocalSeeds);
-                  setEditing(true);
-                }}
-              >
-                Edit Locally
-              </Button>
-            </Stack>
-          )}
-        </Stack>
-      )}
+                    if (
+                      newLocalSeeds.every(
+                        (seed) => seed.syncState === SyncState.STARTGG_ONLY,
+                      )
+                    ) {
+                      await window.electron.updateLocalSeeds(
+                        event.id,
+                        newLocalSeeds,
+                      );
+                      newLocalSeeds = await window.electron.getLocalSeeds(
+                        event.id,
+                      );
+                    }
+                    setDbLocalSeeds(newLocalSeeds);
+                    setMutableLocalSeeds(newLocalSeeds);
+                    setEditing(true);
+                  }}
+                >
+                  Edit Locally
+                </Button>
+              </Stack>
+            )}
+          </Stack>
+        )}
       <Dialog
         open={open}
         onClose={() => {

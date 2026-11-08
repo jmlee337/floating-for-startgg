@@ -36,6 +36,10 @@ const electronHandler = {
     selectableEvent: SelectableEvent,
   ): Promise<RendererEvent> =>
     ipcRenderer.invoke('reflow', slug, selectableEvent),
+  maybeFixSeeds: (
+    slug: string,
+    event: SelectableEvent,
+  ): Promise<RendererEvent> => ipcRenderer.invoke('maybeFixSeeds', slug, event),
   uploadSeeds: (
     slug: string,
     selectableEvent: SelectableEvent,

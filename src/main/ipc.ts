@@ -553,18 +553,14 @@ export default async function setupIPCs(mainWindow: BrowserWindow) {
     },
   );
 
-  const maybeFixSeeds = async (
-    phases: SeedPhase[],
-  ): Promise<{ shouldRefresh: boolean; seedsStatus: SeedsStatus }> => {
+  const shouldFixSeeds = (phases: SeedPhase[]) => {
     const idToPhase = new Map(phases.map((phase) => [phase.id, phase]));
-    const poolIdToSeeds = new Map(
-      phases.flatMap((phase) =>
-        phase.pools.map((pool) => [pool.id, pool.seeds]),
-      ),
-    );
     let reflowRequired = false;
     let fixUnsupported = false;
-    let shouldRefresh = false;
+    const phasesAndExpectedPools: {
+      phase: SeedPhase;
+      expectedPools: { id: number; expectedSeedNums: number[] }[];
+    }[] = [];
     for (const phase of phases) {
       let progressingInSeedsPerPool = -1;
       let directSeedsPerPool = -1;
@@ -682,7 +678,32 @@ export default async function setupIPCs(mainWindow: BrowserWindow) {
       ) {
         continue;
       }
+      phasesAndExpectedPools.push({ phase, expectedPools });
+    }
+    let seedsStatus = SeedsStatus.FIXED;
+    if (phasesAndExpectedPools.length > 0) {
+      seedsStatus = SeedsStatus.SHOULD_FIX;
+    } else if (fixUnsupported) {
+      seedsStatus = SeedsStatus.FIX_UNSUPPORTED;
+    } else if (reflowRequired) {
+      seedsStatus = SeedsStatus.REFLOW_REQUIRED;
+    }
+    return { seedsStatus, phasesAndExpectedPools };
+  };
 
+  const fixSeeds = async (
+    phases: SeedPhase[],
+    phasesAndExpectedPools: {
+      phase: SeedPhase;
+      expectedPools: { id: number; expectedSeedNums: number[] }[];
+    }[],
+  ) => {
+    const poolIdToSeeds = new Map(
+      phases.flatMap((phase) =>
+        phase.pools.map((pool) => [pool.id, pool.seeds]),
+      ),
+    );
+    for (const { phase, expectedPools } of phasesAndExpectedPools) {
       const progressingInSeeds = phase.pools.flatMap((pools) =>
         pools.seeds.filter((seed) => seed.origin),
       );
@@ -730,21 +751,13 @@ export default async function setupIPCs(mainWindow: BrowserWindow) {
         });
       mainWindow.webContents.send(
         'message',
-        `fixing phase seeding ${phase.id}`,
+        `fixing progressions into phase ${phase.id}`,
       );
       await fetchGqlWithCookie(UPDATE_PHASE_SEEDS_MUTATION, {
         phaseId: phase.id,
         seedMapping,
       });
-      shouldRefresh = true;
     }
-    let seedsStatus = SeedsStatus.FIXED;
-    if (reflowRequired) {
-      seedsStatus = SeedsStatus.REFLOW_REQUIRED;
-    } else if (fixUnsupported) {
-      seedsStatus = SeedsStatus.FIX_UNSUPPORTED;
-    }
-    return { shouldRefresh, seedsStatus };
   };
 
   const idToLastRawEntrant = new Map<
@@ -754,6 +767,7 @@ export default async function setupIPCs(mainWindow: BrowserWindow) {
   const getEvent = async (
     slug: string,
     event: SelectableEvent,
+    canFix: boolean = false,
   ): Promise<RendererEvent> => {
     mainWindow.webContents.send('message', `fetching event ${event.id}`);
 
@@ -947,8 +961,9 @@ export default async function setupIPCs(mainWindow: BrowserWindow) {
     }
     seedPhases.sort((a, b) => b.phaseOrder - a.phaseOrder);
 
-    const maybeFixSeedsRes = await maybeFixSeeds(seedPhases);
-    if (maybeFixSeedsRes.shouldRefresh) {
+    const { seedsStatus, phasesAndExpectedPools } = shouldFixSeeds(seedPhases);
+    if (canFix && seedsStatus === SeedsStatus.SHOULD_FIX) {
+      await fixSeeds(seedPhases, phasesAndExpectedPools);
       return getEvent(slug, event);
     }
 
@@ -986,7 +1001,7 @@ export default async function setupIPCs(mainWindow: BrowserWindow) {
       configuredPhases: db
         .prepare('SELECT * FROM phases WHERE eventId = @eventId')
         .all({ eventId: event.id }) as ConfiguredPhase[],
-      seedsStatus: maybeFixSeedsRes.seedsStatus,
+      seedsStatus,
     };
   };
   ipcMain.removeHandler('getEvent');
@@ -1176,6 +1191,12 @@ export default async function setupIPCs(mainWindow: BrowserWindow) {
     },
   );
 
+  ipcMain.removeHandler('maybeFixSeeds');
+  ipcMain.handle('maybeFixSeeds', (ev, slug, event) => {
+    mainWindow.webContents.send('message', '');
+    return getEvent(slug, event, true);
+  });
+
   ipcMain.removeHandler('uploadSeeds');
   ipcMain.handle(
     'uploadSeeds',
@@ -1186,7 +1207,7 @@ export default async function setupIPCs(mainWindow: BrowserWindow) {
       entrants: Entrant[],
     ): Promise<RendererEvent> => {
       mainWindow.webContents.send('message', '');
-      const event = await getEvent(slug, selectedEvent);
+      const event = await getEvent(slug, selectedEvent, true);
       const expectedEntrantIds = new Set(
         event.seeds.raw.map((entrant) => entrant.id),
       );

@@ -320,6 +320,23 @@ function Hello() {
                                 setGettingEvent(false);
                               }
                             }}
+                            maybeFixSeeds={async () => {
+                              try {
+                                setGettingEvent(true);
+                                setSelectedEvent(
+                                  await window.electron.maybeFixSeeds(
+                                    selectedTournament.slug,
+                                    selectedEvent,
+                                  ),
+                                );
+                              } catch (e: unknown) {
+                                if (e instanceof Error) {
+                                  openError(e.message);
+                                }
+                              } finally {
+                                setGettingEvent(false);
+                              }
+                            }}
                             uploadSeeds={async (entrants: Entrant[]) => {
                               try {
                                 setGettingEvent(true);
