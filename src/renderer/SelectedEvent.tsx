@@ -78,7 +78,6 @@ export default function SelectedEvent({
     startggHasFloating,
     fullyConfigured,
     configurationMatches,
-    properlyFlowed,
   } = useMemo(() => {
     const idToConfiguredPhaseInner = new Map(
       event.configuredPhases.map((configuredPhase) => [
@@ -127,29 +126,6 @@ export default function SelectedEvent({
         }
         return progressingInPerPool === configuredPhase.progressingInPerPool;
       });
-    const properlyFlowedInner =
-      configurationMatchesInner &&
-      floatablePhases.every((phase) => {
-        const configuredPhase = idToConfiguredPhaseInner.get(phase.id)!;
-        const progressingInPerPool = idToProgressingInPerPoolInner.get(
-          phase.id,
-        );
-        if (
-          !progressingInPerPool &&
-          configuredPhase.progressingInPerPool !== 0
-        ) {
-          throw new Error('unreachable');
-        }
-        if (progressingInPerPool === 0) {
-          return true;
-        }
-
-        const directInPerPool = idToDirectInPerPoolInner.get(phase.id);
-        if (!directInPerPool && configuredPhase.directInPerPool !== 0) {
-          throw new Error('unreachable');
-        }
-        return directInPerPool === configuredPhase.directInPerPool;
-      });
 
     return {
       idToConfiguredPhase: idToConfiguredPhaseInner,
@@ -158,7 +134,6 @@ export default function SelectedEvent({
       startggHasFloating: startggHasFloatingInner,
       fullyConfigured: fullyConfiguredInner,
       configurationMatches: configurationMatchesInner,
-      properlyFlowed: properlyFlowedInner,
     };
   }, [event]);
 
@@ -237,29 +212,12 @@ export default function SelectedEvent({
           start.gg progressions changed
         </Alert>
       )}
-      {fullyConfigured && configurationMatches && !properlyFlowed && (
-        <Alert
-          severity="warning"
-          action={
-            <Button
-              variant="contained"
-              onClick={() => {
-                reflow();
-              }}
-            >
-              Reflow
-            </Button>
-          }
-        >
-          Entrant reflow required
-        </Alert>
-      )}
       {event.seedsStatus === SeedsStatus.FIX_UNSUPPORTED && (
         <Alert severity="warning">
           Rematch detction unsupported for this format
         </Alert>
       )}
-      {fullyConfigured && configurationMatches && properlyFlowed && (
+      {fullyConfigured && configurationMatches && (
         <Stack
           direction="row"
           style={{
