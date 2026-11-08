@@ -167,7 +167,9 @@ export default function ConfigurePhase({
                   setConfiguredPhase(
                     await window.electron.getConfiguredPhase(phase.id),
                   );
-                  setDirty();
+                  if (directInPerPool !== directInPerPoolInitial) {
+                    setDirty();
+                  }
                 }}
               >
                 Confirm
